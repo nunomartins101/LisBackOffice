@@ -1,0 +1,243 @@
+# API Valhalla - Endpoints e Documentação Técnica
+
+## Informações Gerais
+
+- **URL Base**: `http://localhost:8002`
+- **Versão**: 3.5.1-2b4bd9952
+- **Formato**: JSON
+- **Método HTTP**: POST (para a maioria dos endpoints)
+- **Content-Type**: `application/json`
+
+## Endpoints Disponíveis
+
+### 1. Status
+**Endpoint**: `GET /status`
+**Descrição**: Retorna informações sobre o estado do serviço Valhalla
+**Parâmetros**: Nenhum
+**Resposta**: Informações sobre versão, tiles disponíveis e ações suportadas
+
+### 2. Rota (Route)
+**Endpoint**: `POST /route`
+**Descrição**: Calcula uma rota entre dois ou mais pontos
+**Parâmetros**:
+- `locations` (array): Lista de coordenadas [lat, lon]
+- `costing` (string): Tipo de transporte ("auto", "pedestrian", "bicycle", "motorcycle", "truck")
+- `costing_options` (object): Opções específicas de custo (opcional)
+- `directions_options` (object): Opções de direções (opcional)
+- `exclude_locations` (array): Locais a excluir da rota (opcional)
+- `exclude_polygons` (array): Polígonos a excluir (opcional)
+- `date_time` (object): Data e hora para roteamento temporal (opcional)
+
+### 3. Isolinhas (Isochrone)
+**Endpoint**: `POST /isochrone`
+**Descrição**: Calcula isolinhas de tempo ou distância a partir de um ponto
+**Parâmetros**:
+- `locations` (array): Ponto de origem [lat, lon]
+- `costing` (string): Tipo de transporte
+- `contours` (array): Lista de valores de tempo ou distância
+- `polygons` (boolean): Retornar polígonos (padrão: false)
+- `denoise` (number): Nível de suavização (0-1, padrão: 1)
+- `generalize` (number): Fator de generalização em metros
+
+### 4. Matriz de Distâncias (Matrix)
+**Endpoint**: `POST /sources_to_targets`
+**Descrição**: Calcula matriz de distâncias/tempos entre múltiplos pontos
+**Parâmetros**:
+- `sources` (array): Pontos de origem [lat, lon]
+- `targets` (array): Pontos de destino [lat, lon]
+- `costing` (string): Tipo de transporte
+- `costing_options` (object): Opções de custo (opcional)
+
+### 5. Rota Otimizada (Optimized Route)
+**Endpoint**: `POST /optimized_route`
+**Descrição**: Encontra a rota mais eficiente visitando múltiplos pontos
+**Parâmetros**:
+- `locations` (array): Lista de pontos a visitar
+- `costing` (string): Tipo de transporte
+- `directions_options` (object): Opções de direções (opcional)
+
+### 6. Expansão (Expansion)
+**Endpoint**: `POST /expansion`
+**Descrição**: Expande a rede de rotas a partir de um ponto
+**Parâmetros**:
+- `locations` (array): Ponto de origem
+- `costing` (string): Tipo de transporte
+- `skip_opposites` (boolean): Pular direções opostas (padrão: false)
+
+### 7. Centroide (Centroid)
+**Endpoint**: `POST /centroid`
+**Descrição**: Encontra o centroide de múltiplos pontos
+**Parâmetros**:
+- `locations` (array): Lista de pontos
+- `costing` (string): Tipo de transporte
+
+### 8. Map Matching (Trace Route)
+**Endpoint**: `POST /trace_route`
+**Descrição**: Correlaciona pontos GPS com a rede de estradas
+**Parâmetros**:
+- `shape` (array): Lista de pontos GPS [lat, lon]
+- `costing` (string): Tipo de transporte
+- `shape_match` (string): Método de correlação ("edge_walk" ou "map_snap")
+- `costing_options` (object): Opções específicas
+
+### 9. Atributos de Rastreio (Trace Attributes)
+**Endpoint**: `POST /trace_attributes`
+**Descrição**: Obtém atributos detalhados de uma rota rastreada
+**Parâmetros**:
+- `shape` (array): Lista de pontos GPS
+- `costing` (string): Tipo de transporte
+- `shape_match` (string): Método de correlação
+- `filters` (object): Filtros de atributos (opcional)
+
+### 10. Altitude (Height)
+**Endpoint**: `POST /height`
+**Descrição**: Obtém informações de altitude/elevação
+**Parâmetros**:
+- `shape` (array): Lista de pontos [lat, lon]
+- `range` (boolean): Incluir intervalo de elevação (padrão: false)
+- `shape_format` (string): Formato da geometria ("polyline5" ou "polyline6")
+
+### 11. Trânsito Disponível (Transit Available)
+**Endpoint**: `POST /transit_available`
+**Descrição**: Verifica disponibilidade de transporte público
+**Parâmetros**:
+- `locations` (array): Pontos a verificar
+- `costing` (string): Tipo de transporte público
+
+## Tipos de Transporte (Costing)
+
+- `auto`: Veículo automóvel
+- `pedestrian`: Pedestre
+- `bicycle`: Bicicleta
+- `motorcycle`: Motocicleta
+- `truck`: Camião
+- `taxi`: Táxi
+- `bus`: Autocarro
+- `motor_scooter`: Scooter
+- `multimodal`: Multimodal (combinação de transportes)
+
+## Opções de Custo Comuns
+
+### Auto/Truck
+- `maneuver_penalty`: Penalização por manobras (padrão: 5)
+- `destination_only_penalty`: Penalização para destino único (padrão: 600)
+- `gate_cost`: Custo por portão (padrão: 15)
+- `toll_booth_cost`: Custo por portagem (padrão: 15)
+- `toll_booth_penalty`: Penalização por portagem (padrão: 0)
+- `ferry_cost`: Custo por ferry (padrão: 300)
+
+### Bicycle
+- `cycling_speed`: Velocidade de ciclismo (km/h)
+- `use_roads`: Percentagem de uso de estradas (0-1)
+- `use_tracks`: Percentagem de uso de trilhos (0-1)
+- `use_hills`: Percentagem de uso de colinas (0-1)
+
+### Pedestrian
+- `walking_speed`: Velocidade de caminhada (km/h)
+- `walkway_factor`: Fator de passarela (padrão: 1)
+- `sidewalk_factor`: Fator de passeio (padrão: 1)
+- `alley_factor`: Fator de beco (padrão: 2)
+- `driveway_factor`: Fator de entrada (padrão: 5)
+
+## Opções de Direções
+
+- `units`: Unidades ("kilometers" ou "miles")
+- `language`: Idioma das instruções
+- `format`: Formato das direções ("text" ou "html")
+- `shape_match`: Correlação de forma
+- `filters`: Filtros de atributos
+
+## Limitações de Serviço
+
+### Rotas
+- **Máximo de localizações**: 20 (auto), 50 (outros)
+- **Distância máxima**: 5,000 km (auto), 500 km (bicicleta), 250 km (pedestre)
+
+### Isolinhas
+- **Máximo de localizações**: 1
+- **Máximo de contornos**: 4
+- **Tempo máximo**: 120 minutos
+- **Distância máxima**: 200 km
+
+### Matriz
+- **Pares máximos**: 2,500
+- **Distância máxima**: 400 km (auto), 200 km (outros)
+
+## Códigos de Resposta HTTP
+
+- `200 OK`: Sucesso
+- `400 Bad Request`: Erro na requisição
+- `404 Not Found`: Endpoint não encontrado
+- `500 Internal Server Error`: Erro interno do servidor
+
+## Exemplo de Resposta de Rota
+
+```json
+{
+  "trip": {
+    "status": 0,
+    "status_message": "Found route between points",
+    "units": "kilometers",
+    "language": "pt-PT",
+    "locations": [...],
+    "legs": [...],
+    "summary": {
+      "has_time_restrictions": false,
+      "has_toll": false,
+      "has_highway": true,
+      "min_lat": 42.5,
+      "min_lon": 1.5,
+      "max_lat": 42.6,
+      "max_lon": 1.6,
+      "time": 120,
+      "length": 15.2
+    }
+  }
+}
+```
+
+## Configuração e Dados
+
+### Dados OSM
+- **Fonte**: Geofabrik (https://download.geofabrik.de/europe/portugal.html)
+- **Ficheiro**: `portugal-latest.osm.pbf` (367 MB)
+- **Última atualização**: 06/10/2025
+- **Tiles gerados**: 321 ficheiros
+- **Estatísticas**:
+  - 2,209,254 nós
+  - 5,733,064 arestas direcionadas
+  - 2,885,307 informações de arestas
+  - 234 tiles criados
+
+### Processo de Atualização
+1. Download do ficheiro OSM mais recente
+2. Geração dos tiles: `valhalla_build_tiles -c valhalla.json portugal-latest.osm.pbf`
+3. Criação do extract: `valhalla_build_extract -c valhalla.json`
+4. Reinício do serviço: `valhalla_service valhalla.json`
+
+## Notas Importantes
+
+1. **CORS**: O serviço suporta CORS (`Access-Control-Allow-Origin: *`)
+2. **Timezone**: O serviço usa dados de timezone para roteamento temporal
+3. **Dados**: Atualmente configurado para Portugal (321 tiles carregados)
+4. **Performance**: Otimizado para consultas rápidas com cache de tiles
+5. **Tráfego**: Não há dados de tráfego em tempo real configurados
+6. **Cobertura**: Dados completos de Portugal continental e ilhas
+
+## Problemas Conhecidos e Soluções
+
+### Erro "No suitable edges near location"
+- **Causa**: Coordenadas fora da área coberta ou tiles não carregados
+- **Solução**: Verificar se `tileset_last_modified` > 0 no endpoint `/status`
+- **Prevenção**: Usar coordenadas dentro de Portugal continental
+
+### Serviço não reconhece comandos
+- **Causa**: PATH não configurado para executáveis do Valhalla
+- **Solução**: Adicionar `C:\Users\[USER]\AppData\Roaming\Python\Python313\Scripts` ao PATH
+- **Comando**: `$env:PATH += ";C:\Users\Nuno\AppData\Roaming\Python\Python313\Scripts"`
+
+### Tiles não carregam
+- **Causa**: Serviço não reiniciado após geração de tiles
+- **Solução**: Parar e reiniciar o serviço após `valhalla_build_extract`
+- **Comando**: `Get-Process | Where-Object { $_.ProcessName -like "*valhalla*" } | Stop-Process -Force`
+
