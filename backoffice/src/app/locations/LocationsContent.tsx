@@ -1,22 +1,18 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, Edit, Trash2, MapPin, Tag, ExternalLink } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Plus, Edit, Trash2, MapPin, Tag } from 'lucide-react'
 import { AppLayoutWrapper } from '@/components/layout/AppLayoutWrapper'
 import { DataTable } from '@/components/ui/DataTable'
 import { Filters } from '@/components/ui/Filters'
-import { LocationModal } from '@/components/locations/LocationModal'
 import { locationsApi } from '@/lib/api'
-import type { Location, CreateLocationRequest, UpdateLocationRequest } from '@/types'
-
-// Placeholder until we wire a types lookup; UI will show type_id
-// const LOCATION_TYPES: Array<{ value: string; label: string }> = []
+import type { Location } from '@/types'
 
 export default function LocationsContent() {
+  const router = useRouter()
   const [locations, setLocations] = useState<Location[]>([])
   const [loading, setLoading] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editingLocation, setEditingLocation] = useState<Location | null>(null)
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
@@ -49,6 +45,8 @@ export default function LocationsContent() {
   // Handle filters change
   const handleFiltersChange = useCallback((newFilters: Record<string, unknown>) => {
     const normalizedFilters: Record<string, unknown> = { ...newFilters }
+    
+    // Handle is_active filter specifically
     if (typeof normalizedFilters.is_active === 'string') {
       if (normalizedFilters.is_active === '') {
         delete normalizedFilters.is_active
@@ -56,9 +54,11 @@ export default function LocationsContent() {
         normalizedFilters.is_active = normalizedFilters.is_active === 'true'
       }
     }
+    // Default language
     if (!normalizedFilters.lang) {
       normalizedFilters.lang = 'pt'
     }
+    
     setFilters(normalizedFilters)
     setPage(1) // Reset to first page when filters change
   }, [])
@@ -74,43 +74,10 @@ export default function LocationsContent() {
     setPage(1) // Reset to first page when limit changes
   }
 
-  // Handle form submission
-  const handleSubmit = async (data: CreateLocationRequest | UpdateLocationRequest) => {
-    try {
-      // Normalize is_active and is_free in case they come as strings from the form
-      const normalizedData: CreateLocationRequest | UpdateLocationRequest = {
-        ...(data as CreateLocationRequest),
-        is_active: typeof (data as CreateLocationRequest).is_active === 'string'
-          ? ((data as unknown as { is_active: string }).is_active === 'true')
-          : (data as CreateLocationRequest).is_active,
-        is_free: typeof (data as CreateLocationRequest).is_free === 'string'
-          ? ((data as unknown as { is_free: string }).is_free === 'true')
-          : (data as CreateLocationRequest).is_free
-      }
-
-      if (editingLocation) {
-        await locationsApi.update(editingLocation.id, normalizedData as UpdateLocationRequest)
-      } else {
-        await locationsApi.create(normalizedData as CreateLocationRequest)
-      }
-      
-      await fetchLocations() // Refresh the list
-      
-      // Close modal after successful submission
-      setModalOpen(false)
-      setEditingLocation(null)
-      
-    } catch (error) {
-      console.error('Error saving location:', error)
-      throw error // Re-throw to let the modal handle the error
-    }
-  }
-
   // Handle edit
   const handleEdit = useCallback((location: Location) => {
-    setEditingLocation(location)
-    setModalOpen(true)
-  }, [])
+    router.push(`/locations/${location.id}/edit`)
+  }, [router])
 
   // Handle delete
   const handleDelete = useCallback(async (location: Location) => {
@@ -126,12 +93,6 @@ export default function LocationsContent() {
       alert('Falha ao eliminar localização. Tente novamente.')
     }
   }, [fetchLocations])
-
-  // Handle modal close
-  const handleModalClose = () => {
-    setModalOpen(false)
-    setEditingLocation(null)
-  }
 
   // Table columns
   const columns = [
@@ -176,38 +137,6 @@ export default function LocationsContent() {
           />
         </div>
       )
-    },
-    {
-      key: 'city',
-      label: 'Cidade',
-      render: (value: unknown) => (
-        <span className="text-gray-700 font-medium">{String(value)}</span>
-      )
-    },
-    {
-      key: 'coordinates',
-      label: 'Coordenadas',
-      render: (_value: unknown, item: { id: string }) => {
-        const location = item as Location
-        if (typeof location.latitude !== 'number' || typeof location.longitude !== 'number') {
-          return <span className="text-gray-400">-</span>
-        }
-        const latAbs = Math.abs(location.latitude)
-        const lngAbs = Math.abs(location.longitude)
-        const latDir = location.latitude >= 0 ? 'N' : 'S'
-        const lngDir = location.longitude >= 0 ? 'E' : 'W'
-        const latTxt = `${latAbs.toFixed(2)}° ${latDir}`
-        const lngTxt = `${lngAbs.toFixed(2)}° ${lngDir}`
-        const mapsUrl = `https://www.google.com/maps?q=${location.latitude},${location.longitude}`
-        return (
-          <div className="flex items-center space-x-2 text-sm text-gray-700">
-            <span className="font-medium">{latTxt}, {lngTxt}</span>
-            <a href={mapsUrl} target="_blank" rel="noreferrer" title="Abrir no Google Maps" className="text-blue-600 hover:text-blue-700">
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          </div>
-        )
-      }
     },
     {
       key: 'radius',
@@ -327,7 +256,7 @@ export default function LocationsContent() {
             <p className="text-gray-600 text-lg">Gerir localizações geográficas e pontos de interesse</p>
           </div>
           <button
-            onClick={() => setModalOpen(true)}
+            onClick={() => router.push('/locations/new')}
             className="btn-primary"
           >
             <Plus className="h-4 w-4 mr-2" />
@@ -352,14 +281,6 @@ export default function LocationsContent() {
           onLimitChange={handleLimitChange}
           loading={loading}
           actions={renderActions}
-        />
-
-        {/* Create/Edit Modal */}
-        <LocationModal
-          isOpen={modalOpen}
-          onClose={handleModalClose}
-          location={editingLocation}
-          onSubmit={handleSubmit}
         />
       </div>
     </AppLayoutWrapper>

@@ -1,30 +1,30 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import { AppLayoutWrapper } from '@/components/layout/AppLayoutWrapper'
 import { Search, Loader2 } from 'lucide-react'
-import { locationsApi, storiesApi } from '@/lib/api'
-import type { Location, Story, CreateLocationRequest, UpdateLocationRequest } from '@/types'
-import { LocationModal } from '@/components/locations/LocationModal'
+import { locationsApi, storiesApi, routesApi } from '@/lib/api'
+import type { Location, Story, RouteEntity } from '@/types'
 import mapboxgl from 'mapbox-gl'
 import { getMapboxToken, getMapboxStyle, MAPBOX_CONFIG } from '@/lib/mapbox'
+import { valhallaService, type ValhallaLocation } from '@/lib/valhallaService'
 
 // Import Mapbox CSS
 import 'mapbox-gl/dist/mapbox-gl.css'
 
 export default function MapContent() {
+  const router = useRouter()
   const [locations, setLocations] = useState<Location[]>([])
   const [stories, setStories] = useState<Story[]>([])
+  const [routes, setRoutes] = useState<RouteEntity[]>([])
   const [loading, setLoading] = useState(false)
   const [mapSearchQuery, setMapSearchQuery] = useState('')
   const [mapSearchLoading, setMapSearchLoading] = useState(false)
   const [mapSearchResults, setMapSearchResults] = useState<Array<{ display_name: string; lat: string; lon: string }>>([])
   const [showLocations, setShowLocations] = useState(true)
   const [showStories, setShowStories] = useState(true)
-  
-  // Modal states
-  const [locationModalOpen, setLocationModalOpen] = useState(false)
-  const [editingLocation, setEditingLocation] = useState<Location | null>(null)
+  const [showRoutes, setShowRoutes] = useState(true)
   
   // Map references
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
@@ -33,6 +33,7 @@ export default function MapContent() {
   const circlesRef = useRef<Map<string, string>>(new Map()) // Store layer IDs
   const storyMarkersRef = useRef<Map<string, mapboxgl.Marker>>(new Map())
   const storyCirclesRef = useRef<Map<string, string>>(new Map())
+  const routeLayersRef = useRef<Map<string, string>>(new Map()) // Store route layer IDs
 
   // Fetch locations
   const fetchLocations = async () => {
@@ -59,6 +60,20 @@ export default function MapContent() {
       setStories(response.data || [])
     } catch (error) {
       console.error('Error fetching stories:', error)
+    }
+  }
+
+  // Fetch routes
+  const fetchRoutes = async () => {
+    try {
+      const response = await routesApi.getAll({
+        limit: 1000,
+        lang: 'pt'
+      })
+      console.log('Fetched routes from API:', response.data)
+      setRoutes(response.data || [])
+    } catch (error) {
+      console.error('Error fetching routes:', error)
     }
   }
 
@@ -113,6 +128,7 @@ export default function MapContent() {
         style: getMapboxStyle(),
         center: MAPBOX_CONFIG.defaultCenter,
         zoom: MAPBOX_CONFIG.defaultZoom,
+        collectResourceTiming: MAPBOX_CONFIG.collectResourceTiming,
       })
 
       // Add navigation controls
@@ -137,12 +153,12 @@ export default function MapContent() {
     }
   }, [])
 
-  // Load locations and stories
+  // Load locations, stories, and routes
   useEffect(() => {
     const loadData = async () => {
       setLoading(true)
       try {
-        await Promise.all([fetchLocations(), fetchStories()])
+        await Promise.all([fetchLocations(), fetchStories(), fetchRoutes()])
       } finally {
         setLoading(false)
       }
@@ -150,7 +166,7 @@ export default function MapContent() {
     loadData()
   }, [])
 
-  // Render locations and stories on map
+  // Render locations, stories, and routes on map
   useEffect(() => {
     if (!mapInstanceRef.current) return
 
@@ -173,6 +189,13 @@ export default function MapContent() {
     })
     circlesRef.current.clear()
     storyCirclesRef.current.clear()
+
+    // Remove route layers
+    routeLayersRef.current.forEach((layerId) => {
+      if (map.getLayer(layerId)) map.removeLayer(layerId)
+      if (map.getSource(layerId)) map.removeSource(layerId)
+    })
+    routeLayersRef.current.clear()
 
     // Render locations
     if (showLocations) {
@@ -223,10 +246,10 @@ export default function MapContent() {
               ],
               base: 2
             },
-            'circle-color': location.color || '#2563eb',
+            'circle-color': '#2563eb', // Always blue in general map
             'circle-opacity': 0.2,
             'circle-stroke-width': 2,
-            'circle-stroke-color': location.color || '#2563eb'
+            'circle-stroke-color': '#2563eb' // Always blue in general map
           }
         })
 
@@ -239,7 +262,7 @@ export default function MapContent() {
         el.style.height = '24px'
         el.style.cursor = 'pointer'
         el.innerHTML = `
-          <svg width="24" height="24" viewBox="0 0 20 20" fill="${location.color || '#2563eb'}">
+          <svg width="24" height="24" viewBox="0 0 20 20" fill="#2563eb">
             <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/>
           </svg>
         `
@@ -327,10 +350,10 @@ export default function MapContent() {
               ],
               base: 2
             },
-            'circle-color': '#7c3aed',
+            'circle-color': '#EF4444',
             'circle-opacity': 0.15,
             'circle-stroke-width': 2,
-            'circle-stroke-color': '#7c3aed'
+            'circle-stroke-color': '#EF4444'
           }
         })
 
@@ -343,8 +366,8 @@ export default function MapContent() {
         el.style.height = '24px'
         el.style.cursor = 'pointer'
         el.innerHTML = `
-          <svg width="24" height="24" viewBox="0 0 20 20" fill="#7c3aed">
-            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          <svg width="24" height="24" viewBox="0 0 20 20" fill="#EF4444">
+            <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/>
           </svg>
         `
 
@@ -355,8 +378,8 @@ export default function MapContent() {
               <div class="p-3 min-w-64">
                 <div class="flex items-start justify-between mb-2">
                   <h3 class="font-semibold text-gray-900 flex items-center">
-                    <svg class="w-4 h-4 mr-2 text-purple-600" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    <svg class="w-4 h-4 mr-2 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                      <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/>
                     </svg>
                     ${story.title}
                   </h3>
@@ -371,7 +394,165 @@ export default function MapContent() {
         storyMarkersRef.current.set(story.id, marker)
       })
     }
-  }, [locations, stories, showLocations, showStories])
+
+    // Render routes
+    if (showRoutes && routes.length > 0) {
+      console.log('🗺️ Starting route rendering, total routes:', routes.length)
+      
+      // Use Promise.all to properly handle async operations
+      const renderRoutes = async () => {
+        const routePromises = routes.map(async (route) => {
+          if (!route.content_url) {
+            console.warn(`⚠️ Route ${route.name} has no content_url`)
+            return
+          }
+
+          try {
+            console.log(`📥 Fetching route data for ${route.name} from:`, route.content_url)
+            
+            // Fetch route JSON data
+            const response = await fetch(route.content_url)
+            if (!response.ok) {
+              console.warn(`❌ Failed to load route data for ${route.name}:`, response.status)
+              return
+            }
+
+            const routeData = await response.json()
+            console.log(`✅ Route data loaded for ${route.name}:`, routeData)
+            
+            if (!routeData.valhalla_response?.trip?.legs) {
+              console.warn(`⚠️ No valhalla route data found for ${route.name}`)
+              return
+            }
+
+            // Decode route shapes
+            const allDecodedPoints: ValhallaLocation[] = []
+            
+            for (const leg of routeData.valhalla_response.trip.legs) {
+              if (leg.shape) {
+                try {
+                  const decodedLeg = valhallaService.decodeShape(leg.shape)
+                  allDecodedPoints.push(...decodedLeg)
+                  console.log(`📍 Decoded leg with ${decodedLeg.length} points`)
+                } catch (err) {
+                  console.warn('⚠️ Error decoding route leg:', err)
+                }
+              }
+            }
+
+            if (allDecodedPoints.length < 2) {
+              console.warn(`⚠️ Not enough points for route ${route.name}: ${allDecodedPoints.length}`)
+              return
+            }
+
+            console.log(`🎯 Total decoded points for ${route.name}:`, allDecodedPoints.length)
+
+            // Create route line on map
+            const routeLayerId = `route-line-${route.id}`
+            const routeSourceId = `route-source-${route.id}`
+
+            const coordinates = allDecodedPoints.map(point => [point.lon, point.lat])
+            console.log(`📐 Creating route with ${coordinates.length} coordinates`)
+
+            // Check if source/layer already exists and remove them
+            if (map.getLayer(routeLayerId)) {
+              map.removeLayer(routeLayerId)
+            }
+            if (map.getSource(routeSourceId)) {
+              map.removeSource(routeSourceId)
+            }
+
+            map.addSource(routeSourceId, {
+              type: 'geojson',
+              data: {
+                type: 'Feature',
+                geometry: {
+                  type: 'LineString',
+                  coordinates: coordinates
+                },
+                properties: {
+                  name: route.name,
+                  description: route.description || ''
+                }
+              }
+            })
+
+            // Generate a distinct color for each route (cycling through colors)
+            const routeColors = ['#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#ef4444']
+            const colorIndex = routes.indexOf(route) % routeColors.length
+            const routeColor = routeColors[colorIndex]
+
+            map.addLayer({
+              id: routeLayerId,
+              type: 'line',
+              source: routeSourceId,
+              paint: {
+                'line-color': routeColor,
+                'line-width': 4,
+                'line-opacity': 0.8
+              }
+            })
+
+            routeLayersRef.current.set(route.id, routeLayerId)
+
+            // Add route info on click
+            const clickHandler = (e: mapboxgl.MapMouseEvent) => {
+              // Prevent the click from propagating to the map
+              e.preventDefault()
+              
+              const popup = new mapboxgl.Popup({ 
+                offset: 25,
+                closeButton: true,
+                closeOnClick: true
+              })
+                .setLngLat(e.lngLat)
+                .setHTML(`
+                  <div class="p-3 min-w-64">
+                    <div class="flex items-start justify-between mb-2">
+                      <h3 class="font-semibold text-gray-900 flex items-center">
+                        <svg class="w-4 h-4 mr-2" style="color: ${routeColor}" fill="currentColor" viewBox="0 0 20 20">
+                          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm.75-11.25a.75.75 0 00-1.5 0v4.59L7.3 9.24a.75.75 0 00-1.1 1.02l3.25 3.5a.75.75 0 001.1 0l3.25-3.5a.75.75 0 10-1.1-1.02l-1.95 2.1V6.75z" clip-rule="evenodd"/>
+                        </svg>
+                        ${route.name}
+                      </h3>
+                    </div>
+                    ${route.description ? `<p class="text-sm text-gray-600 mb-2">${route.description}</p>` : ''}
+                    ${routeData.route_info?.distance ? `<p class="text-xs text-gray-500 mb-1">📏 Distância: ${routeData.route_info.distance}</p>` : ''}
+                    ${routeData.route_info?.duration ? `<p class="text-xs text-gray-500 mb-1">⏱️ Duração: ${routeData.route_info.duration}</p>` : ''}
+                    ${routeData.route_info?.stops?.length ? `<p class="text-xs text-gray-500 mb-1">📍 Paragens: ${routeData.route_info.stops.length}</p>` : ''}
+                    ${routeData.route_info?.transport_type ? `<p class="text-xs text-gray-500 mb-1">🚶 Tipo: ${routeData.route_info.transport_type === 'pedestrian' ? 'A pé' : routeData.route_info.transport_type === 'auto' ? 'Automóvel' : routeData.route_info.transport_type === 'bicycle' ? 'Bicicleta' : 'Transporte Público'}</p>` : ''}
+                    <p class="text-xs text-gray-500">${route.is_active ? '✅ Ativo' : '⚠️ Inativo'} • ${route.is_free ? '🆓 Gratuito' : '💰 Pago'}</p>
+                  </div>
+                `)
+                .addTo(map)
+            }
+
+            map.on('click', routeLayerId, clickHandler)
+
+            // Change cursor on hover
+            map.on('mouseenter', routeLayerId, () => {
+              map.getCanvas().style.cursor = 'pointer'
+            })
+
+            map.on('mouseleave', routeLayerId, () => {
+              map.getCanvas().style.cursor = ''
+            })
+
+            console.log(`✅ Route ${route.name} rendered successfully with ${allDecodedPoints.length} points`)
+          } catch (error) {
+            console.error(`❌ Error rendering route ${route.name}:`, error)
+          }
+        })
+
+        await Promise.all(routePromises)
+        console.log('✅ All routes rendering completed')
+      }
+
+      renderRoutes().catch(err => {
+        console.error('❌ Error in renderRoutes:', err)
+      })
+    }
+  }, [locations, stories, routes, showLocations, showStories, showRoutes])
 
   // Update global functions for popup buttons
   useEffect(() => {
@@ -401,37 +582,20 @@ export default function MapContent() {
     }
   }
 
-  // Handle opening edit modal
+  // Handle opening edit page
   const handleEditLocation = (location: Location) => {
-    setEditingLocation(location)
-    setLocationModalOpen(true)
-  }
-
-  // Handle modal submission
-  const handleLocationSubmit = async (data: CreateLocationRequest | UpdateLocationRequest) => {
-    try {
-      if (editingLocation) {
-        await locationsApi.update(editingLocation.id, data as UpdateLocationRequest)
-      } else {
-        await locationsApi.create(data as CreateLocationRequest)
-      }
-      await fetchLocations()
-      setLocationModalOpen(false)
-      setEditingLocation(null)
-    } catch (error) {
-      console.error('Error saving location:', error)
-    }
+    router.push(`/locations/${location.id}/edit`)
   }
 
   return (
     <AppLayoutWrapper>
       <div className="h-full flex flex-col">
         {/* Map Container */}
-        <div className="flex-1 relative">
+        <div className="relative" style={{ height: '75vh' }}>
           {loading && (
             <div className="absolute top-4 right-4 z-10 flex items-center space-x-2 bg-white px-3 py-2 rounded-lg shadow-lg">
               <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-              <span className="text-sm text-gray-600">A carregar localizações...</span>
+              <span className="text-sm text-gray-600">A carregar mapa...</span>
             </div>
           )}
           
@@ -442,7 +606,7 @@ export default function MapContent() {
         </div>
 
         {/* Controls Section - Below Map */}
-        <div className="bg-white border-t border-gray-200 p-4 space-y-4">
+        <div className="bg-white border-t border-gray-200 p-4 space-y-4 overflow-y-auto" style={{ maxHeight: 'calc(25vh - 1rem)' }}>
           {/* Search Bar */}
           <div className="flex gap-2">
             <div className="flex-1 relative">
@@ -514,8 +678,12 @@ export default function MapContent() {
                   <span>Localizações ({locations.filter(l => l.is_active).length})</span>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <div className="w-3 h-3 bg-purple-500 rounded-full"></div>
+                  <div className="w-3 h-3 bg-red-500 rounded-full"></div>
                   <span>Histórias ({stories.filter(s => s.is_active).length})</span>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <div className="w-3 h-1 bg-purple-600"></div>
+                  <span>Rotas ({routes.filter(r => r.is_active).length})</span>
                 </div>
               </div>
               
@@ -535,25 +703,24 @@ export default function MapContent() {
                     type="checkbox"
                     checked={showStories}
                     onChange={(e) => setShowStories(e.target.checked)}
-                    className="w-4 h-4 text-purple-600 bg-gray-100 border-gray-300 rounded focus:ring-purple-500 focus:ring-2"
+                    className="w-4 h-4 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 focus:ring-2"
                   />
                   <span>Mostrar Histórias</span>
+                </label>
+
+                <label className="flex items-center space-x-2 text-sm text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showRoutes}
+                    onChange={(e) => setShowRoutes(e.target.checked)}
+                    className="w-4 h-4 text-purple-600 bg-gray-100 border-gray-300 rounded focus:ring-purple-500 focus:ring-2"
+                  />
+                  <span>Mostrar Rotas</span>
                 </label>
               </div>
             </div>
           </div>
         </div>
-
-        {/* Modal */}
-        <LocationModal
-          isOpen={locationModalOpen}
-          onClose={() => {
-            setLocationModalOpen(false)
-            setEditingLocation(null)
-          }}
-          location={editingLocation}
-          onSubmit={handleLocationSubmit}
-        />
       </div>
     </AppLayoutWrapper>
   )

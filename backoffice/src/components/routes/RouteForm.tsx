@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { Route as RouteIcon, Save, Loader2, Languages, Navigation, AlertCircle, Download, Trash2, CheckCircle, ArrowLeft } from 'lucide-react'
+import { Route as RouteIcon, Save, Loader2, Languages, Navigation, AlertCircle, Download, Trash2, CheckCircle, ArrowLeft, Maximize2, X } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -62,13 +62,22 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
 
   // Map refs (Mapbox)
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
+  const mapModalContainerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<mapboxgl.Map | null>(null)
+  const mapModalRef = useRef<mapboxgl.Map | null>(null)
   const markersRef = useRef<mapboxgl.Marker[]>([])
+  const modalMarkersRef = useRef<mapboxgl.Marker[]>([])
   const previewLayerId = 'route-preview-layer'
   const previewSourceId = 'route-preview-source'
   const valhallaLayerId = 'valhalla-route-layer'
   const valhallaSourceId = 'valhalla-route-source'
+  const modalPreviewLayerId = 'modal-route-preview-layer'
+  const modalPreviewSourceId = 'modal-route-preview-source'
+  const modalValhallaLayerId = 'modal-valhalla-route-layer'
+  const modalValhallaSourceId = 'modal-valhalla-route-source'
   const instructionMarkersRef = useRef<mapboxgl.Marker[]>([])
+  const modalInstructionMarkersRef = useRef<mapboxgl.Marker[]>([])
+  const [isMapModalOpen, setIsMapModalOpen] = useState(false)
 
   // Valhalla route generation states
   const [isGeneratingRoute, setIsGeneratingRoute] = useState(false)
@@ -179,7 +188,6 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
     }
     reset(defaultValues)
     setSelectedLanguage(language as 'pt' | 'en')
-    setMapSearchQuery(defaultValues.name || '')
     
     // Clear all state variables
     console.log('🔄 Resetting all state variables')
@@ -461,6 +469,7 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
         style: getMapboxStyle(),
         center: [-9.1393, 38.7223],
         zoom: 13,
+        collectResourceTiming: false,
       })
 
       map.addControl(new mapboxgl.NavigationControl(), 'top-right')
@@ -480,6 +489,55 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
       instructionMarkersRef.current = []
     }
   }, [])
+
+  // Initialize modal map
+  useEffect(() => {
+    if (!isMapModalOpen || typeof window === 'undefined' || !mapModalContainerRef.current) return
+    if (mapModalRef.current) return
+
+    try {
+      mapboxgl.accessToken = getMapboxToken()
+      
+      const map = new mapboxgl.Map({
+        container: mapModalContainerRef.current,
+        style: getMapboxStyle(),
+        center: [-9.1393, 38.7223],
+        zoom: 13,
+        collectResourceTiming: false,
+      })
+
+      map.addControl(new mapboxgl.NavigationControl(), 'top-right')
+
+      mapModalRef.current = map
+      console.log('Modal Mapbox map initialized successfully in RouteForm')
+
+      // Render content when map is loaded
+      map.on('load', () => {
+        console.log('🗺️ Modal map loaded, rendering content...')
+        renderMapContent(
+          map,
+          modalMarkersRef,
+          modalInstructionMarkersRef,
+          modalPreviewLayerId,
+          modalPreviewSourceId,
+          modalValhallaLayerId,
+          modalValhallaSourceId,
+          true
+        )
+      })
+    } catch (error) {
+      console.error('Error initializing modal Mapbox map:', error)
+    }
+
+    return () => {
+      if (mapModalRef.current) {
+        mapModalRef.current.remove()
+        mapModalRef.current = null
+      }
+      modalMarkersRef.current = []
+      modalInstructionMarkersRef.current = []
+    }
+  }, [isMapModalOpen])
 
   // Debounced geocoding search
   useEffect(() => {
@@ -504,18 +562,29 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
     const lat = parseFloat(item.lat)
     const lng = parseFloat(item.lon)
     if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      // Update both maps
       if (mapRef.current) {
         mapRef.current.flyTo({ center: [lng, lat], zoom: 16, duration: 500 })
+      }
+      if (isMapModalOpen && mapModalRef.current) {
+        mapModalRef.current.flyTo({ center: [lng, lat], zoom: 16, duration: 500 })
       }
       setMapSearchResults([])
     }
   }
 
-  // Update markers and polyline when selectedStops or storyOptions changes
-  useEffect(() => {
-    const map = mapRef.current
-    
-    console.log('🗺️ Map Rendering Check:')
+  // Helper function to render map content (markers, routes, etc.)
+  const renderMapContent = useCallback((
+    map: mapboxgl.Map,
+    markers: React.MutableRefObject<mapboxgl.Marker[]>,
+    instructionMarkers: React.MutableRefObject<mapboxgl.Marker[]>,
+    previewLayer: string,
+    previewSource: string,
+    valhallaLayer: string,
+    valhallaSource: string,
+    isModal: boolean = false
+  ) => {
+    console.log(`🗺️ ${isModal ? 'Modal ' : ''}Map Rendering Check:`)
     console.log('🗺️ map exists:', !!map)
     
     if (!map) {
@@ -525,29 +594,29 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
 
     console.log('🧹 Clearing old markers and routes')
     
-    markersRef.current.forEach((m) => m.remove())
-    markersRef.current = []
+    markers.current.forEach((m) => m.remove())
+    markers.current = []
     
-    if (map.getLayer(previewLayerId)) {
+    if (map.getLayer(previewLayer)) {
       console.log('🧹 Removing preview layer')
-      map.removeLayer(previewLayerId)
+      map.removeLayer(previewLayer)
     }
-    if (map.getSource(previewSourceId)) {
+    if (map.getSource(previewSource)) {
       console.log('🧹 Removing preview source')
-      map.removeSource(previewSourceId)
+      map.removeSource(previewSource)
     }
     
-    if (map.getLayer(valhallaLayerId)) {
+    if (map.getLayer(valhallaLayer)) {
       console.log('🧹 Removing valhalla layer')
-      map.removeLayer(valhallaLayerId)
+      map.removeLayer(valhallaLayer)
     }
-    if (map.getSource(valhallaSourceId)) {
+    if (map.getSource(valhallaSource)) {
       console.log('🧹 Removing valhalla source')
-      map.removeSource(valhallaSourceId)
+      map.removeSource(valhallaSource)
     }
     
-    instructionMarkersRef.current.forEach((m) => m.remove())
-    instructionMarkersRef.current = []
+    instructionMarkers.current.forEach((m) => m.remove())
+    instructionMarkers.current = []
     
     console.log('🧹 Cleanup completed')
 
@@ -559,14 +628,15 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
         const isSelected = selectedStops.some(s => s.id === story.id)
         
         const el = document.createElement('div')
-        el.style.width = '24px'
-        el.style.height = '24px'
+        el.style.width = isModal ? '32px' : '24px'
+        el.style.height = isModal ? '32px' : '24px'
         el.style.cursor = 'pointer'
+        const iconSize = isModal ? '32' : '24'
         el.innerHTML = isSelected 
-          ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#10b981" width="24" height="24">
+          ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#10b981" width="${iconSize}" height="${iconSize}">
               <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
             </svg>`
-          : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#3b82f6" width="24" height="24">
+          : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#3b82f6" width="${iconSize}" height="${iconSize}">
               <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
             </svg>`
 
@@ -588,7 +658,7 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
           }
         })
 
-        markersRef.current.push(marker)
+        markers.current.push(marker)
         coords.push([meta.lat, meta.lng])
       }
     })
@@ -633,7 +703,7 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
         
         const mapboxCoords = validCoords.map(c => [c[1], c[0]])
         
-        map.addSource(valhallaSourceId, {
+        map.addSource(valhallaSource, {
           type: 'geojson',
           data: {
             type: 'Feature',
@@ -646,19 +716,19 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
         })
 
         map.addLayer({
-          id: valhallaLayerId,
+          id: valhallaLayer,
           type: 'line',
-          source: valhallaSourceId,
+          source: valhallaSource,
           paint: {
             'line-color': '#dc2626',
-            'line-width': 4,
+            'line-width': isModal ? 5 : 4,
             'line-opacity': 0.8
           }
         })
         
         console.log('✅ Valhalla route added to map successfully')
         
-        if (valhallaResponse) {
+        if (valhallaResponse && !isModal) {
           addInstructionMarkersToMap(map, valhallaResponse, validCoords)
         }
       } else {
@@ -669,7 +739,7 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
       
       const mapboxCoords = selectedCoords.map(c => [c[1], c[0]])
       
-      map.addSource(previewSourceId, {
+      map.addSource(previewSource, {
         type: 'geojson',
         data: {
           type: 'Feature',
@@ -682,12 +752,12 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
       })
 
       map.addLayer({
-        id: previewLayerId,
+        id: previewLayer,
         type: 'line',
-        source: previewSourceId,
+        source: previewSource,
         paint: {
           'line-color': '#10b981',
-          'line-width': 3,
+          'line-width': isModal ? 4 : 3,
           'line-opacity': 0.7
         }
       })
@@ -696,7 +766,64 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
     } else {
       console.log('🟢 No preview line - selectedCoords length:', selectedCoords.length)
     }
-  }, [selectedStops, storyOptions, valhallaRoute])
+  }, [selectedStops, storyOptions, valhallaRoute, valhallaResponse])
+
+  // Update markers and polyline on main map
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !map.loaded()) return
+
+    renderMapContent(
+      map,
+      markersRef,
+      instructionMarkersRef,
+      previewLayerId,
+      previewSourceId,
+      valhallaLayerId,
+      valhallaSourceId,
+      false
+    )
+  }, [selectedStops, storyOptions, valhallaRoute, valhallaResponse])
+
+  // Update markers and polyline on modal map when data changes
+  useEffect(() => {
+    const map = mapModalRef.current
+    if (!map || !isMapModalOpen) return
+
+    // Wait for map to be loaded if it's not ready yet
+    if (!map.loaded()) {
+      const onLoad = () => {
+        console.log('🗺️ Modal map loaded (from update effect), rendering content...')
+        renderMapContent(
+          map,
+          modalMarkersRef,
+          modalInstructionMarkersRef,
+          modalPreviewLayerId,
+          modalPreviewSourceId,
+          modalValhallaLayerId,
+          modalValhallaSourceId,
+          true
+        )
+      }
+      map.once('load', onLoad)
+      return () => {
+        map.off('load', onLoad)
+      }
+    }
+
+    // Map is already loaded, render immediately
+    console.log('🗺️ Modal map already loaded, rendering content...')
+    renderMapContent(
+      map,
+      modalMarkersRef,
+      modalInstructionMarkersRef,
+      modalPreviewLayerId,
+      modalPreviewSourceId,
+      modalValhallaLayerId,
+      modalValhallaSourceId,
+      true
+    )
+  }, [selectedStops, storyOptions, valhallaRoute, valhallaResponse, isMapModalOpen])
 
   // Generate route using Valhalla
   const handleGenerateRoute = async () => {
@@ -1401,15 +1528,26 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <label className="form-label">Vista prévia</label>
-              <div className="flex items-center gap-4 text-xs text-gray-600">
-                <div className="flex items-center gap-1">
-                  <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-                  <span>Disponível</span>
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-4 text-xs text-gray-600">
+                  <div className="flex items-center gap-1">
+                    <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                    <span>Disponível</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                    <span>Selecionada</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1">
-                  <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                  <span>Selecionada</span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMapModalOpen(true)}
+                  className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
+                  title="Abrir mapa em tela cheia"
+                >
+                  <Maximize2 className="h-4 w-4" />
+                  Abrir Mapa
+                </button>
               </div>
             </div>
             
@@ -1794,6 +1932,115 @@ export function RouteForm({ route, onSubmit, language = 'pt' }: RouteFormProps) 
           </button>
         </div>
       </form>
+
+      {/* Map Modal */}
+      {isMapModalOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto">
+          <div className="flex min-h-full items-center justify-center p-4">
+            {/* Backdrop */}
+            <div 
+              className="fixed inset-0 bg-black bg-opacity-50"
+              onClick={() => setIsMapModalOpen(false)}
+            />
+            
+            {/* Modal */}
+            <div className="relative bg-white rounded-lg shadow-xl max-w-7xl w-full max-h-[95vh] flex flex-col">
+              {/* Close button */}
+              <button
+                onClick={() => setIsMapModalOpen(false)}
+                className="absolute top-4 right-4 z-10 p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-all duration-200 bg-white shadow-lg"
+              >
+                <X className="h-5 w-5" />
+              </button>
+
+              {/* Map Content */}
+              <div className="flex-1 p-4">
+                <div className="space-y-4">
+                  {/* Search */}
+                  <div className="relative">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={mapSearchQuery}
+                        onChange={(e) => setMapSearchQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            if (mapSearchResults.length > 0) {
+                              handleSelectMapSearch(mapSearchResults[0])
+                            } else {
+                              fetchMapSearch(mapSearchQuery)
+                            }
+                          }
+                        }}
+                        className="form-input flex-1"
+                        placeholder="Pesquisar local no mapa..."
+                      />
+                      <button
+                        type="button"
+                        className="btn-primary whitespace-nowrap"
+                        onClick={() => fetchMapSearch(mapSearchQuery)}
+                        disabled={mapSearchLoading || !mapSearchQuery || mapSearchQuery.trim().length < 3}
+                      >
+                        {mapSearchLoading ? 'A procurar…' : 'Procurar'}
+                      </button>
+                    </div>
+                    {mapSearchResults.length > 0 && (
+                      <ul className="absolute z-[10000] mt-1 max-h-56 w-full overflow-auto rounded-md border border-gray-200 bg-white shadow pointer-events-auto">
+                        {mapSearchResults.slice(0, 5).map((r, idx) => (
+                          <li
+                            key={`${r.lat}-${r.lon}-${idx}`}
+                            className="cursor-pointer px-3 py-2 text-sm hover:bg-gray-50"
+                            onClick={() => handleSelectMapSearch(r)}
+                          >
+                            <div className="font-medium text-gray-800 truncate">{r.display_name}</div>
+                            <div className="text-xs text-gray-500">{parseFloat(r.lat).toFixed(4)}, {parseFloat(r.lon).toFixed(4)}</div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  {/* Map */}
+                  <div 
+                    ref={mapModalContainerRef} 
+                    className="w-full h-[75vh] rounded-lg border border-gray-200 overflow-hidden"
+                  />
+
+                  {/* Legend */}
+                  <div className="flex items-center justify-center gap-6 text-sm text-gray-600 bg-gray-50 p-3 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 bg-blue-500 rounded-full"></div>
+                      <span>Histórias disponíveis</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 bg-green-500 rounded-full"></div>
+                      <span>Histórias selecionadas</span>
+                    </div>
+                    {valhallaRoute && valhallaRoute.length > 0 && (
+                      <div className="flex items-center gap-2">
+                        <div className="w-4 h-1 bg-red-600"></div>
+                        <span>Rota calculada</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-end space-x-3 p-4 border-t border-gray-200 bg-gray-50">
+                <button
+                  type="button"
+                  onClick={() => setIsMapModalOpen(false)}
+                  className="btn-secondary"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

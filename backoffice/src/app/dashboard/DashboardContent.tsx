@@ -7,10 +7,6 @@ import { StatCard } from '@/components/ui/StatCard'
 import { Button } from '@/components/ui/button'
 import { BookOpen, MapPin, Tag, Shield, Activity } from 'lucide-react'
 import { dashboardApi } from '@/lib/api'
-import dynamic from 'next/dynamic'
-const StoryModal = dynamic(() => import('@/components/stories/StoryModal').then(m => m.StoryModal), { ssr: false })
-import { LocationModal } from '@/components/locations/LocationModal'
-import type { Story, Location } from '@/types'
 
 interface DashboardStats {
   stories: {
@@ -54,11 +50,6 @@ export const DashboardContent = React.memo(() => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   
-  // Modal states
-  const [storyModalOpen, setStoryModalOpen] = useState(false)
-  const [locationModalOpen, setLocationModalOpen] = useState(false)
-  const [editingStory, setEditingStory] = useState<Story | null>(null)
-  const [editingLocation, setEditingLocation] = useState<Location | null>(null)
 
   // Memoize handlers to prevent unnecessary re-renders
   const fetchDashboardData = useCallback(async () => {
@@ -102,56 +93,11 @@ export const DashboardContent = React.memo(() => {
     router.push(path)
   }, [router])
 
-  const handleCreateStory = useCallback(() => {
-    setEditingStory(null)
-    setStoryModalOpen(true)
-  }, [])
 
-  const handleCreateLocation = useCallback(() => {
-    setEditingLocation(null)
-    setLocationModalOpen(true)
-  }, [])
 
-  // Handle story submission
-  const handleStorySubmit = useCallback(async (): Promise<void> => {
-    try {
-      // For now, just close the modal
-      // In a real implementation, you might want to create the story here
-      setStoryModalOpen(false)
-      setEditingStory(null)
-      // Optionally refresh dashboard data
-      await fetchDashboardData()
-    } catch (error) {
-      console.error('Error creating story:', error)
-      throw error
-    }
-  }, [fetchDashboardData])
 
-  // Handle location submission
-  const handleLocationSubmit = useCallback(async (): Promise<void> => {
-    try {
-      // For now, just close the modal
-      // In a real implementation, you might want to create the location here
-      setLocationModalOpen(false)
-      setEditingLocation(null)
-      // Optionally refresh dashboard data
-      await fetchDashboardData()
-    } catch (error) {
-      console.error('Error creating location:', error)
-      throw error
-    }
-  }, [fetchDashboardData])
 
-  // Handle modal close
-  const handleStoryModalClose = useCallback(() => {
-    setStoryModalOpen(false)
-    setEditingStory(null)
-  }, [])
 
-  const handleLocationModalClose = useCallback(() => {
-    setLocationModalOpen(false)
-    setEditingLocation(null)
-  }, [])
 
   // Memoize expensive calculations and derived data
   const publishedPercentage = useMemo(() => 
@@ -367,14 +313,14 @@ export const DashboardContent = React.memo(() => {
             <div className="p-6">
               <div className="grid grid-cols-1 gap-3">
                 <button 
-                  onClick={handleCreateStory} 
+                  onClick={() => router.push('/stories/new')} 
                   className="btn-primary justify-start"
                 >
                   <BookOpen className="w-4 h-4 mr-2" />
                   + História
                 </button>
                 <button 
-                  onClick={handleCreateLocation} 
+                  onClick={() => router.push('/locations')} 
                   className="btn-primary justify-start"
                 >
                   <MapPin className="w-4 h-4 mr-2" />
@@ -385,20 +331,6 @@ export const DashboardContent = React.memo(() => {
           </div>
         </div>
 
-        {/* Modals */}
-        <StoryModal
-          isOpen={storyModalOpen}
-          onClose={handleStoryModalClose}
-          story={editingStory}
-          onSubmit={handleStorySubmit}
-        />
-
-        <LocationModal
-          isOpen={locationModalOpen}
-          onClose={handleLocationModalClose}
-          location={editingLocation}
-          onSubmit={handleLocationSubmit}
-        />
       </div>
     </AppLayoutWrapper>
   )

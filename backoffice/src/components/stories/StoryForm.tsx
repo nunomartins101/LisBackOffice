@@ -139,7 +139,6 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
     }
     setFormData(defaultValues)
     setLanguage('pt')
-    setMapSearchQuery(defaultValues.title || '')
     setSelectedCategories([])
     setSelectedLocations([])
     setSelectedTags([])
@@ -394,10 +393,10 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
               ],
               base: 2
             },
-            'circle-color': '#7c3aed',
+            'circle-color': '#EF4444',
             'circle-opacity': 0.2,
             'circle-stroke-width': 2,
-            'circle-stroke-color': '#7c3aed'
+            'circle-stroke-color': '#EF4444'
           }
         })
 
@@ -408,8 +407,8 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
         el.style.height = '32px'
         el.style.cursor = 'grab'
         el.innerHTML = `
-          <svg width="32" height="32" viewBox="0 0 20 20" fill="#7c3aed">
-            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="#EF4444"/>
           </svg>
         `
 
@@ -443,7 +442,6 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
           }
           
           setFormData(prev => ({ ...prev, latitude: roundedLat, longitude: roundedLng }))
-          try { map.flyTo({ center: [roundedLng, roundedLat], zoom: 16, duration: 500 }) } catch {}
         }
 
         // Update coordinates when marker is dragged
@@ -518,10 +516,10 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
               ],
               base: 2
             },
-            'circle-color': '#7c3aed',
+            'circle-color': '#EF4444',
             'circle-opacity': 0.2,
             'circle-stroke-width': 2,
-            'circle-stroke-color': '#7c3aed'
+            'circle-stroke-color': '#EF4444'
           }
         })
 
@@ -532,8 +530,8 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
         el.style.height = '40px'
         el.style.cursor = 'grab'
         el.innerHTML = `
-          <svg width="40" height="40" viewBox="0 0 20 20" fill="#7c3aed">
-            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="#EF4444"/>
           </svg>
         `
 
@@ -853,7 +851,6 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
                 onChange={(e) => {
                   const value = e.target.value
                   setFormData(prev => ({ ...prev, title: value }))
-                  setMapSearchQuery(value)
                 }}
                 className="form-input"
                 placeholder="Introduza o título da história"
@@ -1037,7 +1034,7 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
               searchQuery={tagQuery}
               onSearchChange={setTagQuery}
               multiple={true}
-              colorScheme="purple"
+              colorScheme="red"
             />
           </div>
         </div>
@@ -1097,13 +1094,6 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
                       <li
                         key={`${r.lat}-${r.lon}-${idx}`}
                         className="cursor-pointer px-3 py-2 text-sm hover:bg-gray-50"
-                        onMouseEnter={() => {
-                          const lat = parseFloat(r.lat)
-                          const lng = parseFloat(r.lon)
-                          if (Number.isFinite(lat) && Number.isFinite(lng) && mapInstanceRef.current) {
-                            mapInstanceRef.current.flyTo({ center: [lng, lat], zoom: 16, duration: 500 })
-                          }
-                        }}
                         onClick={() => handleSelectMapSearch(r)}
                       >
                         <div className="font-medium text-gray-800 truncate">{r.display_name}</div>
@@ -1125,10 +1115,14 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
                 </label>
                 <input
                   type="number"
-                  value={formData.radius || 100}
-                  onChange={(e) => setFormData(prev => ({ ...prev, radius: parseInt(e.target.value) || 100 }))}
+                  value={formData.radius ?? ''}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setFormData(prev => ({ ...prev, radius: value === '' ? 0 : parseInt(value) || 0 }))
+                  }}
                   className="form-input"
                   placeholder="100"
+                  min="0"
                   required
                 />
                 <p className="mt-1 text-xs text-gray-500">Raio em metros</p>
@@ -1218,7 +1212,6 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
         <div className="pt-6 border-t border-gray-200">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">Idioma</h3>
           <div className="max-w-md">
-            <label className="form-label">Idioma da História</label>
             <div className="relative">
               <select
                 value={language}
@@ -1229,9 +1222,6 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
               </select>
               <Languages className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             </div>
-            <p className="mt-2 text-sm text-gray-500">
-              Atualmente apenas o idioma Português está disponível. Multi-idioma será adicionado em breve.
-            </p>
           </div>
         </div>
 
@@ -1323,13 +1313,6 @@ export function StoryForm({ story, onSubmit }: StoryFormProps) {
                           <li
                             key={`${r.lat}-${r.lon}-${idx}`}
                             className="cursor-pointer px-3 py-2 text-sm hover:bg-gray-50"
-                            onMouseEnter={() => {
-                              const lat = parseFloat(r.lat)
-                              const lng = parseFloat(r.lon)
-                              if (Number.isFinite(lat) && Number.isFinite(lng) && mapModalInstanceRef.current) {
-                                mapModalInstanceRef.current.flyTo({ center: [lng, lat], zoom: 16, duration: 500 })
-                              }
-                            }}
                             onClick={() => handleSelectMapSearch(r)}
                           >
                             <div className="font-medium text-gray-800 truncate">{r.display_name}</div>

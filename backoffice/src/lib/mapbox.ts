@@ -8,6 +8,8 @@ export const MAPBOX_CONFIG = {
   style: process.env.NEXT_PUBLIC_MAPBOX_STYLE || 'mapbox://styles/mapbox/streets-v12',
   defaultCenter: [-9.1400, 38.7150] as [number, number], // Lisbon
   defaultZoom: 14,
+  // Disable telemetry to avoid console errors
+  collectResourceTiming: false,
 } as const
 
 /**

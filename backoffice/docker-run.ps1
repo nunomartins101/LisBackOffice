@@ -1,23 +1,20 @@
-# Script PowerShell para executar a aplicacao backoffice no Docker
-# Executa com privilegios de administrador se necessario
+# Script PowerShell para executar a aplicacao backoffice no Docker (DESENVOLVIMENTO)
+# Configurado apenas para ambiente de desenvolvimento com hot reload
 
 param(
-    [string]$Mode = "dev",
     [switch]$Build = $false,
     [switch]$Help = $false
 )
 
 if ($Help) {
-    Write-Host "Uso: .\docker-run.ps1 [-Mode <dev|prod>] [-Build] [-Help]"
+    Write-Host "Uso: .\docker-run.ps1 [-Build] [-Help]"
     Write-Host ""
     Write-Host "Parametros:"
-    Write-Host "  -Mode    Modo de execucao: dev (desenvolvimento) ou prod (producao) [padrao: dev]"
     Write-Host "  -Build   Forca rebuild da imagem Docker"
     Write-Host "  -Help    Mostra esta ajuda"
     Write-Host ""
     Write-Host "Exemplos:"
     Write-Host "  .\docker-run.ps1                    # Executa em modo desenvolvimento"
-    Write-Host "  .\docker-run.ps1 -Mode prod         # Executa em modo producao"
     Write-Host "  .\docker-run.ps1 -Build             # Forca rebuild e executa"
     exit 0
 }
@@ -50,7 +47,7 @@ if (-not (Test-Path ".env")) {
     }
 }
 
-Write-Host "Iniciando aplicacao backoffice no Docker..." -ForegroundColor Green
+Write-Host "Iniciando aplicacao backoffice no Docker (DESENVOLVIMENTO)..." -ForegroundColor Green
 
 # Parar containers existentes
 Write-Host "Parando containers existentes..." -ForegroundColor Yellow
@@ -58,7 +55,7 @@ docker-compose down
 
 # Build se solicitado ou se a imagem nao existir
 if ($Build -or -not (docker images -q backoffice-backoffice)) {
-    Write-Host "Construindo imagem Docker..." -ForegroundColor Yellow
+    Write-Host "Construindo imagem Docker de desenvolvimento..." -ForegroundColor Yellow
     docker-compose build --no-cache
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Erro ao construir a imagem Docker!" -ForegroundColor Red
@@ -66,27 +63,25 @@ if ($Build -or -not (docker images -q backoffice-backoffice)) {
     }
 }
 
-# Executar baseado no modo
-if ($Mode -eq "prod") {
-    Write-Host "Executando em modo producao..." -ForegroundColor Green
-    docker-compose --profile production up -d
-} else {
-    Write-Host "Executando em modo desenvolvimento..." -ForegroundColor Green
-    docker-compose up -d
-}
+# Executar em modo desenvolvimento
+Write-Host "Executando em modo desenvolvimento com hot reload..." -ForegroundColor Green
+docker-compose up -d
 
 if ($LASTEXITCODE -eq 0) {
     Write-Host ""
-    Write-Host "Aplicacao iniciada com sucesso!" -ForegroundColor Green
+    Write-Host "Aplicacao iniciada com sucesso em modo DESENVOLVIMENTO!" -ForegroundColor Green
     Write-Host "A aplicacao esta disponivel em: http://localhost:3000" -ForegroundColor Cyan
     Write-Host ""
+    Write-Host "Modo: Desenvolvimento com HOT RELOAD ativado" -ForegroundColor Cyan
+    Write-Host "Alteracoes nos ficheiros serao automaticamente refletidas." -ForegroundColor Cyan
+    Write-Host ""
     Write-Host "Comandos uteis:" -ForegroundColor Yellow
-    Write-Host "  docker-compose logs -f backoffice    # Ver logs em tempo real"
-    Write-Host "  docker-compose down                  # Parar a aplicacao"
-    Write-Host "  docker-compose restart backoffice    # Reiniciar apenas a aplicacao"
+    Write-Host "  .\docker-logs.ps1 -Follow            # Ver logs em tempo real"
+    Write-Host "  .\docker-stop.ps1                    # Parar a aplicacao"
+    Write-Host "  docker-compose restart backoffice    # Reiniciar a aplicacao"
     Write-Host ""
 } else {
     Write-Host "Erro ao iniciar a aplicacao!" -ForegroundColor Red
-    Write-Host "Verifica os logs com: docker-compose logs backoffice" -ForegroundColor Yellow
+    Write-Host "Verifica os logs com: .\docker-logs.ps1" -ForegroundColor Yellow
     exit 1
 }

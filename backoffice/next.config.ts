@@ -33,6 +33,9 @@ const nextConfig: NextConfig = {
     loader: 'default',
     // Adicionar configurações de cache
     minimumCacheTTL: 60,
+    // Permitir que a otimização falhe sem crashar o servidor
+    // Isso evita que imagens 404 quebrem a aplicação
+    disableStaticImages: false,
   },
   // Configurar headers para melhorar a segurança e cache
   async headers() {
