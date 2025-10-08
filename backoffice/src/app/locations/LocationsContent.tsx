@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, Edit, Trash2, MapPin, Tag, ExternalLink, Languages } from 'lucide-react'
+import { Plus, Edit, Trash2, MapPin, Tag, ExternalLink } from 'lucide-react'
 import { AppLayoutWrapper } from '@/components/layout/AppLayoutWrapper'
 import { DataTable } from '@/components/ui/DataTable'
 import { Filters } from '@/components/ui/Filters'
@@ -290,16 +290,6 @@ export default function LocationsContent() {
       options: [
         { value: 'true', label: 'Ativo' },
         { value: 'false', label: 'Inativo' }
-      ]
-    },
-    {
-      id: 'lang',
-      label: 'Idioma',
-      icon: Languages,
-      type: 'select' as const,
-      options: [
-        { value: 'pt', label: 'Português' },
-        { value: 'en', label: 'English' }
       ]
     }
   ]

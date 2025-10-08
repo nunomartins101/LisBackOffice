@@ -158,6 +158,21 @@ export const TextUploadField: React.FC<TextUploadFieldProps> = ({
     )
   }
 
+  // Helper function to extract filename from URL
+  const getFilenameFromUrl = (url: string): string => {
+    try {
+      const urlObj = new URL(url)
+      const pathname = urlObj.pathname
+      const filename = pathname.substring(pathname.lastIndexOf('/') + 1)
+      return decodeURIComponent(filename) || 'ficheiro.txt'
+    } catch {
+      // Fallback if URL parsing fails
+      const parts = url.split('/')
+      const filename = parts[parts.length - 1]
+      return decodeURIComponent(filename) || 'ficheiro.txt'
+    }
+  }
+
   if (value && value !== '') {
     return (
       <div className={`space-y-2 ${className}`}>
@@ -171,28 +186,25 @@ export const TextUploadField: React.FC<TextUploadFieldProps> = ({
               Ficheiro carregado
             </p>
             <p className="text-xs text-green-600 truncate">
-              {value}
+              {getFilenameFromUrl(value)}
             </p>
           </div>
           <div className="flex items-center space-x-2">
-            <Button
+            <button
               onClick={handlePreview}
-              variant="outline"
-              size="sm"
+              className="p-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
               title="Pré-visualizar conteúdo"
             >
-              <Eye className="h-4 w-4" />
-            </Button>
+              <Eye className="h-5 w-5" />
+            </button>
 
-            <Button
+            <button
               onClick={handleDelete}
-              variant="outline"
-              size="sm"
-              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+              className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
               title="Remover ficheiro"
             >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+              <Trash2 className="h-5 w-5" />
+            </button>
           </div>
         </div>
         

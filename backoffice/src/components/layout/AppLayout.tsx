@@ -18,7 +18,8 @@ import {
   ChevronRight,
   Download,
   Route,
-  Map
+  Map,
+  Menu
 } from 'lucide-react'
 import { useSidebar } from '@/contexts/SidebarContext'
 
@@ -177,6 +178,23 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
+        {/* Mobile Header with Menu Button */}
+        <div className="lg:hidden sticky top-0 z-30 flex items-center h-16 px-4 bg-white border-b border-gray-200 shadow-sm">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+            aria-label="Abrir menu"
+          >
+            <Menu className="h-6 w-6 text-gray-600" />
+          </button>
+          <div className="ml-3 flex items-center space-x-2">
+            <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center shadow">
+              <span className="text-white font-bold text-sm">L</span>
+            </div>
+            <span className="text-lg font-semibold text-gray-900">História de Lisboa</span>
+          </div>
+        </div>
+
         {/* Page Content */}
         <main className="flex-1 py-8 px-4 sm:px-6 lg:px-8 min-w-0">
           {children}

@@ -1,19 +1,18 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, Edit, Trash2, Tag, Languages } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Plus, Edit, Trash2, Tag } from 'lucide-react'
 import { AppLayoutWrapper } from '@/components/layout/AppLayoutWrapper'
 import { DataTable } from '@/components/ui/DataTable'
 import { Filters } from '@/components/ui/Filters'
-import { CategoryModal } from '@/components/categories/CategoryModal'
 import { categoriesApi } from '@/lib/api'
-import type { Category, CreateCategoryRequest, UpdateCategoryRequest } from '@/types'
+import type { Category } from '@/types'
 
 export default function CategoriesContent() {
+  const router = useRouter()
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editingCategory, setEditingCategory] = useState<Category | null>(null)
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
@@ -76,39 +75,10 @@ export default function CategoriesContent() {
     setPage(1) // Reset to first page when limit changes
   }
 
-  // Handle form submission
-  const handleSubmit = async (data: CreateCategoryRequest | UpdateCategoryRequest) => {
-    try {
-      
-      // Ensure is_active is properly converted to boolean
-      const normalizedData = {
-        ...data,
-        is_active: typeof data.is_active === 'string' ? data.is_active === 'true' : data.is_active
-      }
-      
-      if (editingCategory) {
-        await categoriesApi.update(editingCategory.id, normalizedData as UpdateCategoryRequest)
-      } else {
-        await categoriesApi.create(normalizedData as CreateCategoryRequest)
-      }
-      
-      await fetchCategories() // Refresh the list
-      
-      // Close modal after successful submission
-      setModalOpen(false)
-      setEditingCategory(null)
-      
-    } catch (error) {
-      console.error('Error saving category:', error)
-      throw error // Re-throw to let the modal handle the error
-    }
-  }
-
   // Handle edit
   const handleEdit = useCallback((category: Category) => {
-    setEditingCategory(category)
-    setModalOpen(true)
-  }, [])
+    router.push(`/categories/${category.id}/edit`)
+  }, [router])
 
   // Handle delete
   const handleDelete = useCallback(async (category: Category) => {
@@ -124,12 +94,6 @@ export default function CategoriesContent() {
       alert('Falha ao eliminar categoria. Tente novamente.')
     }
   }, [fetchCategories])
-
-  // Handle modal close
-  const handleModalClose = () => {
-    setModalOpen(false)
-    setEditingCategory(null)
-  }
 
   // Table columns
   const columns = [
@@ -214,16 +178,6 @@ export default function CategoriesContent() {
         { value: 'true', label: 'Ativo' },
         { value: 'false', label: 'Inativo' }
       ]
-    },
-    {
-      id: 'lang',
-      label: 'Idioma',
-      icon: Languages,
-      type: 'select' as const,
-      options: [
-        { value: 'pt', label: 'Português' },
-        { value: 'en', label: 'English' }
-      ]
     }
   ]
 
@@ -260,7 +214,7 @@ export default function CategoriesContent() {
             <p className="text-gray-600 text-lg">Organize o seu conteúdo com categorias e etiquetas</p>
           </div>
           <button
-            onClick={() => setModalOpen(true)}
+            onClick={() => router.push('/categories/new')}
             className="btn-primary"
           >
             <Plus className="h-4 w-4 mr-2" />
@@ -285,18 +239,6 @@ export default function CategoriesContent() {
           onLimitChange={handleLimitChange}
           loading={loading}
           actions={renderActions}
-        />
-
-        {/* Create/Edit Modal */}
-        <CategoryModal
-          isOpen={modalOpen}
-          onClose={handleModalClose}
-          category={editingCategory}
-          onSubmit={async (data) => {
-            // inject current language filter into create/update
-            const lang = (filters.lang as string) || 'pt'
-            await handleSubmit({ ...data, lang })
-          }}
         />
       </div>
     </AppLayoutWrapper>

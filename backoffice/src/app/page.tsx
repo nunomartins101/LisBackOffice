@@ -7,8 +7,8 @@ export default function HomePage() {
   const router = useRouter()
 
   useEffect(() => {
-    // Redirect to login page at app start for certification
-    router.push('/auth/login')
+    // Temporary: Redirect to dashboard at app start
+    router.push('/dashboard')
   }, [router])
 
   return null

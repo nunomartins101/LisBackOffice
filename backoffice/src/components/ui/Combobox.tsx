@@ -89,6 +89,15 @@ export function Combobox({
     setTimeout(() => setIsOpen(false), 150)
   }, [])
 
+  const handleToggleDropdown = useCallback((e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsOpen(prev => !prev)
+    if (!isOpen) {
+      inputRef.current?.focus()
+    }
+  }, [isOpen])
+
   const handleOptionSelect = useCallback((option: ComboboxOption) => {
     if (multiple) {
       const isSelected = selectedOptions.some(item => item.id === option.id)
@@ -209,10 +218,17 @@ export function Combobox({
             disabled={disabled}
             className="flex-1 outline-none disabled:opacity-50"
           />
-          <ChevronDown className={cn(
-            "h-4 w-4 text-gray-400 transition-transform",
-            isOpen && "rotate-180"
-          )} />
+          <button
+            type="button"
+            onClick={handleToggleDropdown}
+            className="p-1 hover:bg-gray-100 rounded transition-colors"
+            tabIndex={-1}
+          >
+            <ChevronDown className={cn(
+              "h-4 w-4 text-gray-400 transition-transform",
+              isOpen && "rotate-180"
+            )} />
+          </button>
         </div>
 
         {/* Selected options */}

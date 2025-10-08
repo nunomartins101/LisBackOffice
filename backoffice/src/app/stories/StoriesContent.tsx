@@ -1,19 +1,18 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 import { AppLayoutWrapper } from '@/components/layout/AppLayoutWrapper'
 import { DataTable } from '@/components/ui/DataTable'
 import { Filters } from '@/components/ui/Filters'
-import { BookOpen, Plus, Edit, Trash2, Tag, MapPin, Languages } from 'lucide-react'
+import { BookOpen, Plus, Edit, Trash2, Tag, MapPin } from 'lucide-react'
 import { storiesApi } from '@/lib/api'
-import type { Story, CreateStoryRequest, UpdateStoryRequest } from '@/types'
-import { StoryModal } from '@/components/stories/StoryModal'
+import type { Story } from '@/types'
 
 export default function StoriesContent() {
+  const router = useRouter()
   const [stories, setStories] = useState<Story[]>([])
   const [loading, setLoading] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editingStory, setEditingStory] = useState<Story | null>(null)
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
@@ -86,57 +85,10 @@ export default function StoriesContent() {
     setPage(1) // Reset to first page when limit changes
   }
 
-  // Handle form submission
-  const handleSubmit = async (data: CreateStoryRequest | UpdateStoryRequest) => {
-    try {
-      console.log('🚀 StoriesContent: Received data from modal:', data)
-      
-      // Normalize is_active and is_free in case they come as strings from the form
-      const normalizedData: CreateStoryRequest | UpdateStoryRequest = {
-        ...(data as CreateStoryRequest),
-        is_active: typeof (data as CreateStoryRequest).is_active === 'string'
-          ? ((data as unknown as { is_active: string }).is_active === 'true')
-          : (data as CreateStoryRequest).is_active,
-        is_free: typeof (data as CreateStoryRequest).is_free === 'string'
-          ? ((data as unknown as { is_free: string }).is_free === 'true')
-          : (data as CreateStoryRequest).is_free,
-        lang: filters.lang as string || 'pt'
-      }
-      
-      console.log('🚀 StoriesContent: Normalized data to send to API:', normalizedData)
-
-      if (editingStory) {
-        await storiesApi.update(editingStory.id, normalizedData as UpdateStoryRequest)
-      } else {
-        await storiesApi.create(normalizedData as CreateStoryRequest)
-      }
-      
-      await fetchStories() // Refresh the list
-      
-      // Close modal after successful submission
-      setModalOpen(false)
-      setEditingStory(null)
-      
-    } catch (error) {
-      console.error('Error saving story:', error)
-      throw error // Re-throw to let the modal handle the error
-    }
-  }
-
   // Handle edit
-  const handleEdit = useCallback(async (story: Story) => {
-    try {
-      // Fetch the full story with relationships for editing
-      const fullStory = await storiesApi.getById(story.id, filters.lang as string || 'pt')
-      setEditingStory(fullStory)
-      setModalOpen(true)
-    } catch (error) {
-      console.error('Error fetching story for editing:', error)
-      // Fallback to the story from the list if API fails
-      setEditingStory(story)
-      setModalOpen(true)
-    }
-  }, [filters.lang])
+  const handleEdit = useCallback((story: Story) => {
+    router.push(`/stories/${story.id}/edit`)
+  }, [router])
 
   // Handle delete
   const handleDelete = useCallback(async (story: Story) => {
@@ -152,12 +104,6 @@ export default function StoriesContent() {
       alert('Falha ao eliminar história. Tente novamente.')
     }
   }, [fetchStories])
-
-  // Handle modal close
-  const handleModalClose = () => {
-    setModalOpen(false)
-    setEditingStory(null)
-  }
 
   const columns = [
     {
@@ -325,16 +271,6 @@ export default function StoriesContent() {
       type: 'search' as const,
       options: [],
       placeholder: 'Procurar por localização...'
-    },
-    {
-      id: 'lang',
-      label: 'Idioma',
-      icon: Languages,
-      type: 'select' as const,
-      options: [
-        { value: 'pt', label: 'Português' },
-        { value: 'en', label: 'English' }
-      ]
     }
   ]
 
@@ -371,7 +307,7 @@ export default function StoriesContent() {
             <p className="text-gray-600 text-lg">Gerir e organizar as suas histórias históricas sobre Lisboa com suporte multi-idioma</p>
           </div>
           <button
-            onClick={() => setModalOpen(true)}
+            onClick={() => router.push('/stories/new')}
             className="btn-primary"
           >
             <Plus className="h-4 w-4 mr-2" />
@@ -396,14 +332,6 @@ export default function StoriesContent() {
           onLimitChange={handleLimitChange}
           loading={loading}
           actions={renderActions}
-        />
-
-        {/* Create/Edit Modal */}
-        <StoryModal
-          isOpen={modalOpen}
-          onClose={handleModalClose}
-          story={editingStory}
-          onSubmit={handleSubmit}
         />
       </div>
     </AppLayoutWrapper>

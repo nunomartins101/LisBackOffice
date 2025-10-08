@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { X, Image as ImageIcon, AlertCircle, CheckCircle, Search } from 'lucide-react'
+import { Image as ImageIcon, AlertCircle, CheckCircle, Search, Trash2 } from 'lucide-react'
 import Image from 'next/image'
 import { toast } from 'sonner'
 import { imageUploadApi } from '@/lib/imageUpload'
@@ -313,30 +313,25 @@ export function ImageUploadField({ label, value, onChange, required = false, sea
       {/* Preview */}
       {hasValidImage && (
         <div className="space-y-3">
-          <div className="relative inline-block">
-            <ImageWithErrorFallback
-              src={value}
-              alt="Preview"
-              width={200}
-              height={200}
-              className="max-w-full h-auto max-h-48 rounded-lg border border-gray-200"
-            />
-          </div>
-          
-          <div className="flex items-center space-x-2">
+          <div className="flex items-start space-x-3">
+            <div className="relative inline-block">
+              <ImageWithErrorFallback
+                src={value}
+                alt="Preview"
+                width={200}
+                height={200}
+                className="max-w-full h-auto max-h-48 rounded-lg border border-gray-200"
+              />
+            </div>
+            
             <button
               type="button"
               onClick={handleDelete}
-              className="flex items-center space-x-2 px-3 py-2 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors"
+              className="p-2 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors"
+              title="Eliminar imagem"
             >
-              <X className="h-4 w-4" />
-              <span className="text-sm font-medium">Eliminar imagem</span>
+              <Trash2 className="h-5 w-5" />
             </button>
-            
-            <div className="flex items-center space-x-2 text-green-600">
-              <CheckCircle className="h-4 w-4" />
-              <span className="text-sm">Imagem carregada</span>
-            </div>
           </div>
 
           {/* Info de manipulação */}

@@ -1,21 +1,20 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { AppLayoutWrapper } from '@/components/layout/AppLayoutWrapper'
 import { DataTable } from '@/components/ui/DataTable'
 import { Filters } from '@/components/ui/Filters'
 import { Plus, Edit, Trash2, Route as RouteIcon } from 'lucide-react'
 import { routesApi } from '@/lib/api'
-import type { RouteEntity, CreateRouteRequest, UpdateRouteRequest } from '@/types'
-import { RouteModal } from '@/components/routes/RouteModal'
+import type { RouteEntity } from '@/types'
 
 type TableColumn<T extends { id: string }> = { key: string; label: string; render?: (value: unknown, item: T) => React.ReactNode; sortable?: boolean }
 
 export default function RoutesContent() {
+  const router = useRouter()
   const [routes, setRoutes] = useState<RouteEntity[]>([])
   const [loading, setLoading] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editingRoute, setEditingRoute] = useState<RouteEntity | null>(null)
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(20)
@@ -56,44 +55,10 @@ export default function RoutesContent() {
     setPage(1)
   }, [])
 
-  // Handle form submission
-  const handleSubmit = async (data: CreateRouteRequest | UpdateRouteRequest) => {
-    try {
-      // Normalize is_active and is_free in case they come as strings from the form
-      const normalizedData: CreateRouteRequest | UpdateRouteRequest = {
-        ...(data as CreateRouteRequest),
-        is_active: typeof (data as CreateRouteRequest).is_active === 'string'
-          ? ((data as unknown as { is_active: string }).is_active === 'true')
-          : (data as CreateRouteRequest).is_active,
-        is_free: typeof (data as CreateRouteRequest).is_free === 'string'
-          ? ((data as unknown as { is_free: string }).is_free === 'true')
-          : (data as CreateRouteRequest).is_free,
-        lang: filters.lang as string || 'pt'
-      }
-
-      if (editingRoute) {
-        await routesApi.update(editingRoute.id, normalizedData as UpdateRouteRequest)
-      } else {
-        await routesApi.create(normalizedData as CreateRouteRequest)
-      }
-      
-      await fetchRoutes() // Refresh the list
-      
-      // Close modal after successful submission
-      setModalOpen(false)
-      setEditingRoute(null)
-      
-    } catch (error) {
-      console.error('Error saving route:', error)
-      throw error // Re-throw to let the modal handle the error
-    }
-  }
-
   // Handle edit
   const handleEdit = useCallback((route: RouteEntity) => {
-    setEditingRoute(route)
-    setModalOpen(true)
-  }, [])
+    router.push(`/routes/${route.id}/edit`)
+  }, [router])
 
   // Handle delete
   const handleDelete = useCallback(async (route: RouteEntity) => {
@@ -109,12 +74,6 @@ export default function RoutesContent() {
       alert('Falha ao eliminar rota. Tente novamente.')
     }
   }, [fetchRoutes])
-
-  // Handle modal close
-  const handleModalClose = () => {
-    setModalOpen(false)
-    setEditingRoute(null)
-  }
 
   const columns = useMemo<TableColumn<{ id: string }>[]>(() => ([
     {
@@ -177,16 +136,6 @@ export default function RoutesContent() {
         { label: 'Ativas', value: 'true' },
         { label: 'Inativas', value: 'false' }
       ]
-    },
-    {
-      id: 'lang',
-      label: 'Idioma',
-      icon: Plus,
-      type: 'select' as const,
-      options: [
-        { label: 'Português', value: 'pt' },
-        { label: 'Inglês', value: 'en' }
-      ]
     }
   ]
 
@@ -223,7 +172,7 @@ export default function RoutesContent() {
             <p className="text-gray-600 text-lg">Gerir rotas com paragens ordenadas</p>
           </div>
           <button
-            onClick={() => setModalOpen(true)}
+            onClick={() => router.push('/routes/new')}
             className="btn-primary"
           >
             <Plus className="h-4 w-4 mr-2" />
@@ -248,15 +197,6 @@ export default function RoutesContent() {
           onPageChange={setPage}
           onLimitChange={setLimit}
           actions={renderActions}
-        />
-
-        {/* Create/Edit Modal */}
-        <RouteModal
-          isOpen={modalOpen}
-          onClose={handleModalClose}
-          route={editingRoute}
-          onSubmit={handleSubmit}
-          language={filters.lang as string}
         />
       </div>
     </AppLayoutWrapper>

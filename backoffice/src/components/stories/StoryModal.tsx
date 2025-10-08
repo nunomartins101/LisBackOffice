@@ -715,11 +715,10 @@ export function StoryModal({ isOpen, onClose, story, onSubmit }: StoryModalProps
                   <div className="relative">
                     <select
                       value={language}
-                      onChange={(e) => setLanguage(e.target.value as 'pt' | 'en')}
-                      className="form-select pr-8"
+                      disabled
+                      className="form-select pr-8 bg-gray-100 cursor-not-allowed"
                     >
-                      <option value="pt">Português</option>
-                      <option value="en">English</option>
+                      <option value="pt">PT - Português</option>
                     </select>
                     <Languages className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   </div>

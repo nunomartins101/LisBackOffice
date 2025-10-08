@@ -34,6 +34,21 @@ export const AudioUploadField: React.FC<AudioUploadFieldProps> = ({
   const [audioError, setAudioError] = useState<string | null>(null)
   const { isInitialized, isLoading, error: bucketError, retry } = useAudioBucket()
 
+  // Helper function to extract filename from URL
+  const getFilenameFromUrl = (url: string): string => {
+    try {
+      const urlObj = new URL(url)
+      const pathname = urlObj.pathname
+      const filename = pathname.substring(pathname.lastIndexOf('/') + 1)
+      return decodeURIComponent(filename) || 'audio.mp3'
+    } catch {
+      // Fallback if URL parsing fails
+      const parts = url.split('/')
+      const filename = parts[parts.length - 1]
+      return decodeURIComponent(filename) || 'audio.mp3'
+    }
+  }
+
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
     if (acceptedFiles.length === 0) return
 
@@ -390,44 +405,33 @@ export const AudioUploadField: React.FC<AudioUploadFieldProps> = ({
               </span>
             </div>
             <div className="flex items-center space-x-2">
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
                 onClick={handlePlayPause}
-                className="text-blue-600 hover:text-blue-700"
+                className="p-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
+                title={isPlaying ? "Pausar" : "Reproduzir"}
               >
                 {isPlaying ? (
-                  <>
-                    <X className="h-4 w-4 mr-1" />
-                    Pausar
-                  </>
+                  <X className="h-5 w-5" />
                 ) : (
-                  <>
-                    <Play className="h-4 w-4 mr-1" />
-                    Reproduzir
-                  </>
+                  <Play className="h-5 w-5" />
                 )}
-              </Button>
+              </button>
               
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
                 onClick={handleDelete}
-                className="text-red-600 hover:text-red-700 hover:bg-red-100 dark:hover:bg-red-950/20"
+                className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                title="Eliminar áudio"
               >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+                <Trash2 className="h-5 w-5" />
+              </button>
             </div>
           </div>
           
-          {/* URL sempre visível */}
-          <div className="text-xs text-gray-500 dark:text-gray-400 mb-3 p-2 bg-gray-100 dark:bg-gray-700 rounded">
-            <strong>URL:</strong>
-            <div className="mt-1 break-all overflow-hidden">
-              {value}
-            </div>
+          {/* Filename */}
+          <div className="text-xs text-gray-500 dark:text-gray-400 mb-3 p-2 bg-gray-100 dark:bg-gray-700 rounded break-all overflow-hidden">
+            {getFilenameFromUrl(value)}
           </div>
           
           {/* Player de áudio - só quando está a reproduzir */}
