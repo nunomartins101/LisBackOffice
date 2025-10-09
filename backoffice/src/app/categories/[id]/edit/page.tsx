@@ -19,23 +19,11 @@ export default function EditCategoryPage() {
     const fetchCategory = async () => {
       try {
         setLoading(true)
-        const response = await categoriesApi.getAll({ 
-          page: 1, 
-          limit: 1,
-          // We'll fetch all and filter by id
-        })
-        
-        const foundCategory = response.data?.find((cat: Category) => cat.id === id)
-        
-        if (!foundCategory) {
-          setError('Categoria não encontrada')
-          return
-        }
-        
-        setCategory(foundCategory)
+        const data = await categoriesApi.getById(id, 'pt')
+        setCategory(data)
       } catch (err) {
         console.error('Error fetching category:', err)
-        setError('Erro ao carregar categoria')
+        setError('Categoria não encontrada')
       } finally {
         setLoading(false)
       }

@@ -1,6 +1,8 @@
-# 🐳 Docker Setup - Backoffice
+# 🐳 Docker Setup - Backoffice (DESENVOLVIMENTO)
 
-Este guia explica como executar a aplicação backoffice usando Docker Desktop.
+Este guia explica como executar a aplicação backoffice usando Docker Desktop em **modo de desenvolvimento** com hot reload.
+
+> ⚠️ **Nota**: Esta configuração é apenas para desenvolvimento. Para produção, usar outro método de deploy.
 
 ## 📋 Pré-requisitos
 
@@ -26,13 +28,10 @@ notepad .env
 ### 2. Executar a Aplicação
 
 ```powershell
-# Executa em modo desenvolvimento (padrão)
+# Executa em modo desenvolvimento com hot reload
 .\docker-run.ps1
 
-# Ou executa em modo produção
-.\docker-run.ps1 -Mode prod
-
-# Ou força rebuild da imagem
+# Força rebuild da imagem e executa
 .\docker-run.ps1 -Build
 ```
 
@@ -40,21 +39,21 @@ notepad .env
 
 A aplicação estará disponível em: **http://localhost:3000**
 
+✅ **Hot Reload Ativo**: Alterações nos ficheiros serão automaticamente refletidas no browser!
+
 ## 📜 Scripts Disponíveis
 
 ### `docker-run.ps1`
-Inicia a aplicação no Docker.
+Inicia a aplicação no Docker em modo desenvolvimento.
 
 **Parâmetros:**
-- `-Mode <dev|prod>`: Modo de execução (padrão: dev)
 - `-Build`: Força rebuild da imagem Docker
 - `-Help`: Mostra ajuda
 
 **Exemplos:**
 ```powershell
-.\docker-run.ps1                    # Modo desenvolvimento
-.\docker-run.ps1 -Mode prod         # Modo produção
-.\docker-run.ps1 -Build             # Força rebuild
+.\docker-run.ps1                    # Inicia em modo desenvolvimento
+.\docker-run.ps1 -Build             # Força rebuild e inicia
 ```
 
 ### `docker-stop.ps1`
@@ -103,8 +102,9 @@ docker-compose down --rmi all
 
 ```
 backoffice/
-├── Dockerfile              # Configuração da imagem Docker
-├── docker-compose.yml      # Orquestração dos serviços
+├── Dockerfile.dev          # Configuração para desenvolvimento
+├── Dockerfile              # Configuração para produção (não usado)
+├── docker-compose.yml      # Configuração de serviços (desenvolvimento)
 ├── .dockerignore           # Ficheiros a ignorar no build
 ├── env.docker.example      # Exemplo de variáveis de ambiente
 ├── docker-run.ps1          # Script para iniciar
@@ -112,6 +112,13 @@ backoffice/
 ├── docker-logs.ps1         # Script para ver logs
 └── DOCKER_README.md        # Este ficheiro
 ```
+
+## 🔥 Como Funciona o Hot Reload
+
+O Docker está configurado para montar o diretório local dentro do container:
+- Alterações em ficheiros `.tsx`, `.ts`, `.css` são detetadas automaticamente
+- O Next.js recompila e atualiza o browser automaticamente
+- `node_modules` e `.next` são volumes separados para performance
 
 ## 🐛 Resolução de Problemas
 
@@ -171,15 +178,14 @@ docker-compose ps
 docker-compose exec backoffice sh
 ```
 
-## 🚀 Deploy em Produção
+## 🚀 Para Produção
 
-Para deploy em produção:
+⚠️ **Esta configuração Docker NÃO é para produção!**
 
-1. Configura variáveis de ambiente de produção
-2. Usa `docker-compose --profile production up -d`
-3. Configura um reverse proxy (nginx incluído no docker-compose.yml)
-4. Configura SSL/TLS
-5. Configura backup da base de dados
+Para produção, considera:
+- Vercel (recomendado para Next.js)
+- Build standalone com `Dockerfile` de produção
+- Outro serviço de hosting otimizado para Next.js
 
 ## 📞 Suporte
 
